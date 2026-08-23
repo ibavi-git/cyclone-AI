@@ -67,3 +67,6 @@ Thumbs.db
 *.h5
 data/raw/
 data/processed/
+
+backend/ml/data/
+backend/ml/models/*.joblib

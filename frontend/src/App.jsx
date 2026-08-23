@@ -1,18 +1,22 @@
 import { useState, useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { MapContainer, TileLayer, Marker, Polyline, Polygon, Circle, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Polyline, Polygon, Circle, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { RadialBarChart, RadialBar, ResponsiveContainer, Tooltip } from 'recharts'
 import {
   Wind, MapPin, AlertTriangle, Activity, Radio, Shield,
   MessageSquare, RefreshCw, ChevronRight, Wifi, WifiOff,
   Thermometer, Navigation, Clock, Send, Bot, User,
-  Info, Zap, Target, Eye, BarChart3, AlertCircle
+  Info, Zap, Target, Eye, BarChart3, AlertCircle, Play, Pause
 } from 'lucide-react'
 import api, { getDashboard } from './services/api'
 import 'leaflet/dist/leaflet.css'
 
 const REFRESH_INTERVAL = 60000
+
+// Optional: set VITE_OWM_KEY in frontend/.env to enable the live wind
+// overlay (OpenWeatherMap free tier). Map works fine without it.
+const OWM_KEY = import.meta.env.VITE_OWM_KEY
 
 // --- Utilities ---
 const riskColor = (level) => ({
@@ -37,6 +41,14 @@ const cycloneIcon = L.divIcon({
   </div>`,
   iconSize: [28, 28],
   iconAnchor: [14, 14],
+})
+
+// Small ring icon used for the scrub cursor, colored per point kind
+const scrubIcon = (color) => L.divIcon({
+  className: '',
+  html: `<div style="width:20px;height:20px;border-radius:50%;border:3px solid ${color};box-shadow:0 0 8px ${color}"></div>`,
+  iconSize: [20, 20],
+  iconAnchor: [10, 10],
 })
 
 // --- Header ---
@@ -134,10 +146,21 @@ function RiskGauge({ score, level }) {
   )
 }
 
-// --- Map Component ---
+// Recenters the map when the scrub cursor moves
+function ScrubRecenter({ position }) {
+  const map = useMap()
+  useEffect(() => {
+    if (position) map.panTo(position, { animate: true, duration: 0.5 })
+  }, [position, map])
+  return null
+}
+
+// --- Map Component (upgraded) ---
 function CycloneMap({ data }) {
   const cyclone = data?.cyclone
   const pos = cyclone?.current_position
+  const risk = data?.risk || {}
+  const ai = data?.ai_analysis || data?.ai || {}
 
   const center = pos?.lat && pos?.lng ? [pos.lat, pos.lng] : [13.08, 80.27]
 
@@ -150,34 +173,139 @@ function CycloneMap({ data }) {
     ...forecast.map(p => [p.lat, p.lng]).filter(p => p[0] && p[1])
   ]
 
+  // Combined timeline for the scrub control: past -> now -> forecast.
+  // Built from data you already fetch — no new endpoint required.
+  const combined = [
+    ...track.filter(p => p.lat && p.lng).map(p => ({ ...p, kind: 'past' })),
+    ...(pos?.lat ? [{ ...pos, kind: 'current' }] : []),
+    ...forecast.filter(p => p.lat && p.lng).map(p => ({ ...p, kind: 'forecast' })),
+  ]
+  const currentIdx = combined.findIndex(p => p.kind === 'current')
+
+  const [scrubIdx, setScrubIdx] = useState(currentIdx >= 0 ? currentIdx : combined.length - 1)
+  const [playing, setPlaying] = useState(false)
+  const timerRef = useRef(null)
+
+  // Reset scrub position to "now" whenever fresh data arrives
+  useEffect(() => {
+    setScrubIdx(currentIdx >= 0 ? currentIdx : combined.length - 1)
+    setPlaying(false)
+  }, [cyclone?.id, track.length, forecast.length])
+
+  useEffect(() => {
+    if (playing) {
+      timerRef.current = setInterval(() => {
+        setScrubIdx(i => {
+          if (i >= combined.length - 1) { setPlaying(false); return i }
+          return i + 1
+        })
+      }, 700)
+    }
+    return () => clearInterval(timerRef.current)
+  }, [playing, combined.length])
+
+  const scrubPoint = combined[scrubIdx]
+  const scrubColor = scrubPoint?.kind === 'past' ? '#8899bb'
+    : scrubPoint?.kind === 'forecast' ? '#f59e0b'
+    : '#ef4444'
+
+  // AI-confidence-driven risk cone: wider cone = model less sure.
+  // Uses the same ai.confidence value already shown in the AI Analysis panel.
+  const confidence = ai?.confidence != null ? ai.confidence / 100 : 0.6
+  const uncertainty = 1 - confidence
+  const coneRadius = 40000 + uncertainty * 220000 // 40km floor, up to +220km
+
   return (
-    <MapContainer center={center} zoom={5} style={{ height: '100%', width: '100%', borderRadius: 8 }}
-      zoomControl={true} attributionControl={false}>
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+    <div style={{ position: 'relative', height: '100%', width: '100%' }}>
+      <MapContainer center={center} zoom={5} style={{ height: '100%', width: '100%', borderRadius: 8 }}
+        zoomControl={true} attributionControl={false}>
+        {/* Dark base — closer to Windy's look, and matches the dashboard theme */}
+        <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
 
-      {/* Historical track */}
-      {trackPoints.length > 1 && (
-        <Polyline positions={trackPoints} pathOptions={{ color: '#ef4444', weight: 2.5, opacity: 0.8, dashArray: '4 4' }} />
+        {/* Optional live wind layer — only renders if VITE_OWM_KEY is set */}
+        {OWM_KEY && (
+          <TileLayer
+            url={`https://tile.openweathermap.org/map/wind_new/{z}/{x}/{y}.png?appid=${OWM_KEY}`}
+            opacity={0.45}
+          />
+        )}
+
+        {/* Historical track */}
+        {trackPoints.length > 1 && (
+          <Polyline positions={trackPoints} pathOptions={{ color: '#ef4444', weight: 2.5, opacity: 0.8, dashArray: '4 4' }} />
+        )}
+
+        {/* Forecast track */}
+        {forecastPoints.length > 1 && (
+          <Polyline positions={forecastPoints} pathOptions={{ color: '#f59e0b', weight: 2, opacity: 0.7, dashArray: '6 4' }} />
+        )}
+
+        {/* Forecast points */}
+        {forecastPoints.slice(1).map((p, i) => (
+          <Circle key={i} center={p} radius={15000} pathOptions={{ color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.3, weight: 1 }} />
+        ))}
+
+        {/* Current position marker */}
+        {pos?.lat && pos?.lng && <Marker position={[pos.lat, pos.lng]} icon={cycloneIcon} />}
+
+        {/* Radius circle if wind data */}
+        {pos?.lat && pos?.lng && cyclone?.wind?.kph > 100 && (
+          <Circle center={[pos.lat, pos.lng]} radius={200000} pathOptions={{ color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.05, weight: 1, dashArray: '4 4' }} />
+        )}
+
+        {/* AI risk cone — radius reflects model confidence, not a fixed guess */}
+        {pos?.lat && pos?.lng && (
+          <Circle
+            center={[pos.lat, pos.lng]}
+            radius={coneRadius}
+            pathOptions={{ color: riskColor(risk.level), fillColor: riskColor(risk.level), fillOpacity: 0.08, weight: 1.5, dashArray: '2 6' }}
+          />
+        )}
+
+        {/* Scrub cursor — steps through past track / now / forecast */}
+        {scrubPoint && scrubPoint.lat && scrubPoint.lng && (
+          <>
+            <Marker position={[scrubPoint.lat, scrubPoint.lng]} icon={scrubIcon(scrubColor)}>
+              <Popup>
+                <strong>{scrubPoint.kind === 'past' ? 'Past position' : scrubPoint.kind === 'forecast' ? 'Forecast position' : 'Current position'}</strong>
+                <br />
+                {scrubPoint.lat.toFixed(2)}°, {scrubPoint.lng.toFixed(2)}°
+              </Popup>
+            </Marker>
+            <ScrubRecenter position={[scrubPoint.lat, scrubPoint.lng]} />
+          </>
+        )}
+      </MapContainer>
+
+      {/* Visible scrub bar — only shows when there's more than one point to step through */}
+      {combined.length > 1 && (
+        <div
+          style={{
+            position: 'absolute', bottom: 10, right: 10, left: 10, zIndex: 1000,
+            background: 'rgba(10,14,26,0.9)', border: '1px solid var(--border)', borderRadius: 8,
+            padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 10,
+          }}
+        >
+          <button
+            onClick={() => setPlaying(p => !p)}
+            style={{ background: 'var(--border)', border: 'none', borderRadius: 5, padding: '5px 7px', cursor: 'pointer', color: '#e8edf8', display: 'flex' }}
+          >
+            {playing ? <Pause size={12} /> : <Play size={12} />}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={combined.length - 1}
+            value={scrubIdx}
+            onChange={(e) => setScrubIdx(Number(e.target.value))}
+            style={{ flex: 1, accentColor: scrubColor }}
+          />
+          <span style={{ fontSize: 11, color: 'var(--text-secondary)', minWidth: 68, textAlign: 'right' }}>
+            {scrubPoint?.kind === 'past' ? 'Past' : scrubPoint?.kind === 'forecast' ? 'Forecast' : 'Now'} · {scrubIdx + 1}/{combined.length}
+          </span>
+        </div>
       )}
-
-      {/* Forecast track */}
-      {forecastPoints.length > 1 && (
-        <Polyline positions={forecastPoints} pathOptions={{ color: '#f59e0b', weight: 2, opacity: 0.7, dashArray: '6 4' }} />
-      )}
-
-      {/* Forecast points */}
-      {forecastPoints.slice(1).map((p, i) => (
-        <Circle key={i} center={p} radius={15000} pathOptions={{ color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.3, weight: 1 }} />
-      ))}
-
-      {/* Current position marker */}
-      {pos?.lat && pos?.lng && <Marker position={[pos.lat, pos.lng]} icon={cycloneIcon} />}
-
-      {/* Radius circle if wind data */}
-      {pos?.lat && pos?.lng && cyclone?.wind?.kph > 100 && (
-        <Circle center={[pos.lat, pos.lng]} radius={200000} pathOptions={{ color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.05, weight: 1, dashArray: '4 4' }} />
-      )}
-    </MapContainer>
+    </div>
   )
 }
 
@@ -508,6 +636,9 @@ export default function App() {
                 </span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <span style={{ display: 'inline-block', width: 16, height: 2, background: '#f59e0b', borderRadius: 1, borderTop: '1px dashed #f59e0b' }} /> Forecast
+                </span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', border: `2px solid ${riskColor(risk.level)}` }} /> AI risk cone
                 </span>
               </div>
             )}

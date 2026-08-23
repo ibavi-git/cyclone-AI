@@ -1,4 +1,4 @@
-from app.agents.risk_agent import compute_deterministic_risk
+from app.agents.ml_risk_agent import compute_deterministic_risk
 from app.services.cyclone_service import normalize_cyclone
 from tests.conftest import SAMPLE_AMBEE_RESPONSE
 
