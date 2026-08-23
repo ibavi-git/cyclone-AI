@@ -20,16 +20,17 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str = "https://api.openai.com/v1"
     LLM_MODEL: str = "gpt-4o-mini"
 
-    # GEMINI
-    GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
-
     # Default location: India / Bay of Bengal region
     DEFAULT_LAT: float = 13.0827
     DEFAULT_LNG: float = 80.2707
 
     # Cache
     CACHE_TTL_SECONDS: int = 180
+
+    # ML forecast model (scikit-learn .pkl / .joblib). Optional - if unset
+    # or the file is missing, forecasting falls back to a labeled trend estimate.
+    ML_MODEL_PATH: str = ""
+    ML_FORECAST_HORIZON_HOURS: int = 6
 
     # HTTP
     HTTP_TIMEOUT_SECONDS: float = 15.0

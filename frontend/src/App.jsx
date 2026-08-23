@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import api, { getDashboard } from './services/api'
 import 'leaflet/dist/leaflet.css'
+import { ForecastPanel } from './components/ForecastPanel'
 
 const REFRESH_INTERVAL = 60000
 
@@ -610,6 +611,8 @@ export default function App() {
             <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Central pressure</div>
           </StatCard>
         </div>
+
+        
 
         {/* --- Main content grid --- */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: 16, marginBottom: 16 }}>
