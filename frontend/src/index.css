@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --bg-base: #0a0e1a;
+  --bg-card: #0f1628;
+  --bg-card-hover: #131d35;
+  --border: #1e2d4a;
+  --border-accent: #1e4a8a;
+  --text-primary: #e8edf8;
+  --text-secondary: #8899bb;
+  --text-muted: #4a5a7a;
+  --accent: #1d6ef5;
+  --accent-glow: rgba(29,110,245,0.15);
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --success: #10b981;
+  --extreme: #dc2626;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Inter', 'SF Pro Display', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+/* Leaflet dark map */
+.leaflet-container {
+  background: #0d1420 !important;
+  border-radius: 8px;
+}
+.leaflet-tile { filter: brightness(0.6) saturate(0.7) hue-rotate(195deg); }
+.leaflet-control-attribution { display: none; }
+.leaflet-control-zoom a {
+  background: var(--bg-card) !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--border) !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* Card */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+/* Pulse animation for active indicator */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.3); }
+}
+.pulse-dot { animation: pulse-dot 2s ease-in-out infinite; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Scan line effect */
+@keyframes scan { 0% { top: 0%; } 100% { top: 100%; } }
+
+/* Risk gauge arc */
+.risk-gauge { transition: stroke-dashoffset 0.8s ease; }

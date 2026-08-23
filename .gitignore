@@ -1,0 +1,69 @@
+##########################
+# Environment / secrets
+##########################
+.env
+.env.local
+.env.*.local
+**/.env
+!**/.env.example
+
+##########################
+# Backend (Python / FastAPI)
+##########################
+backend/venv/
+backend/.venv/
+venv/
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+**/.pytest_cache/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+##########################
+# Frontend (Node / Vite)
+##########################
+frontend/node_modules/
+node_modules/
+frontend/dist/
+dist/
+dist-ssr/
+*.local
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+##########################
+# Editor / OS
+##########################
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+##########################
+# Data / model artifacts (if you add ML training later)
+##########################
+*.ckpt
+*.pt
+*.h5
+data/raw/
+data/processed/
