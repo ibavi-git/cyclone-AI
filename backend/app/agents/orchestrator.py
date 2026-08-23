@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from app.agents.cyclone_analysis_agent import run_cyclone_analysis
 from app.agents.response_agent import run_response_agent
-from app.agents.ml_risk_agent import predict_risk
+from app.agents.ml_risk_agent import risk_for_cyclone
 from app.agents.warning_agent import run_warning_agent
 from app.core.config import Settings, get_settings
 from app.models.analysis import CycloneIntelligenceResult
@@ -34,7 +34,7 @@ class CycloneIntelligenceOrchestrator:
 
     async def run_from_cyclone(self, cyclone: NormalizedCyclone) -> CycloneIntelligenceResult:
         analysis = await run_cyclone_analysis(cyclone, self._llm)
-        risk = await predict_risk(cyclone, self._llm, self._settings)
+        risk = risk_for_cyclone(cyclone, cyclone.query.lat, cyclone.query.lng)
         warning = await run_warning_agent(cyclone, risk, self._llm)
         response_plan = await run_response_agent(analysis, risk, warning, self._llm)
 

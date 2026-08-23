@@ -20,6 +20,10 @@ class RiskAnalysis(BaseModel):
     factors: list[str] = Field(default_factory=list)
     affected_regions: list[str] = Field(default_factory=list)
     reasoning: str = ""
+    category: str | None = None
+    confidence: float | None = None
+    source: str = "deterministic"
+    missing_features: list[str] = Field(default_factory=list)
 
 
 class WarningOutput(BaseModel):

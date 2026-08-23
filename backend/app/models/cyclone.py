@@ -60,6 +60,7 @@ class NormalizedCyclone(BaseModel):
     error_cone: Optional[dict[str, Any]] = None
 
     wind_radii: Optional[Any] = None
+    dist2land_km: Optional[float] = None
 
     source: str = "ambee"
     query: LatLng = Field(default_factory=LatLng)

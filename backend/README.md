@@ -152,3 +152,24 @@ endpoints via FastAPI's `TestClient`.
 - No database yet, no Docker/Kubernetes — kept intentionally simple per
   project scope.
 - Frontend is untouched; this is a backend-only rebuild.
+
+### ML risk model integration
+
+The Random Forest artifact at `ml/risk_model.joblib` is loaded from a path
+relative to `app/agents/ml_risk_agent.py`, so it works regardless of whether
+Uvicorn is launched from `backend/` or the repository root. The dashboard risk
+block includes `category`, `confidence`, and `source` in addition to the
+existing `risk_score` and `risk_level` fields.
+
+The model was trained on seven IBTrACS features: `USA_WIND`, `USA_PRES`,
+`LAT`, `LON`, `DIST2LAND`, `STORM_SPEED`, and `STORM_DIR`. Ambee currently
+provides measured wind, pressure, and position fields when present. Storm
+direction is derived from the last two normalized track fixes, and Ambee's
+movement speed is converted from kph to knots when its unit is known. The
+live Ambee payload does not currently provide a verified coastline distance,
+so `DIST2LAND` remains unavailable unless Ambee supplies it. In that case the
+service does not pass a fabricated value to the model: it returns the
+deterministic fallback with `source: "fallback_missing_features"` and lists
+the missing feature names. The same fallback is used for the no-active-data
+case. Direct model predictions report `source: "ml"` and a probability-based
+confidence value.

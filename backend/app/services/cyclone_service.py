@@ -113,6 +113,7 @@ def normalize_cyclone(raw: dict[str, Any], query_lat: float, query_lng: float) -
         forecast=_extract_track_points(forecast_raw),
         error_cone=_first(event, "errorCone", "error_cone", "cone", "uncertaintyCone"),
         wind_radii=_first(event, "windRadii", "wind_radii"),
+        dist2land_km=_as_float(_first(event, "DIST2LAND", "dist2land", "dist2land_km", "distanceToLand")),
         query=LatLng(lat=query_lat, lng=query_lng),
         raw=raw,
     )
